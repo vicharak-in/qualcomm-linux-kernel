@@ -48,6 +48,9 @@
 #define  BRCMU_CHSPEC_D11N_BND_5G	0x1000
 #define  BRCMU_CHSPEC_D11N_BND_2G	0x2000
 
+#define  BRCMU_CHSPEC_D11AC_BND_6G     0x4000
+#define  BRCMU_CHAN_BAND_6G            2
+
 /* bit 8~16 for dot 11ac IO types
  * bit 8~10 sideband
  * bit 11~13 bandwidth
