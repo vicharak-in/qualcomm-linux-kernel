@@ -14,6 +14,7 @@
 
 #include <linux/io.h>
 #include <linux/types.h>
+#include <linux/delay.h>
 #include <asm/byteorder.h>
 
 #define DP_INTF_CONFIG_DATABUS_WIDEN     BIT(4)
@@ -275,8 +276,23 @@ int msm_dp_panel_read_sink_caps(struct msm_dp_panel *msm_dp_panel,
 		return rc;
 
 	drm_edid_free(msm_dp_panel->drm_edid);
+	msm_dp_panel->drm_edid = NULL;
 
-	msm_dp_panel->drm_edid = drm_edid_read_ddc(connector, &panel->aux->ddc);
+	{
+		int edid_tries;
+
+		for (edid_tries = 0; edid_tries < 15; edid_tries++) {
+			msm_dp_panel->drm_edid =
+				drm_edid_read_ddc(connector, &panel->aux->ddc);
+			if (msm_dp_panel->drm_edid)
+				break;
+			/*
+			 * Some sinks (e.g. the CH7218 DP bridge) are not ready to
+			 * answer DDC right after HPD. Retry with a short delay.
+			 */
+			msleep(50);
+		}
+	}
 
 	drm_edid_connector_update(connector, msm_dp_panel->drm_edid);
 
