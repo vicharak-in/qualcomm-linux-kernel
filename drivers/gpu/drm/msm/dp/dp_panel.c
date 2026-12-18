@@ -236,6 +236,7 @@ static u32 msm_dp_panel_get_supported_bpp(struct msm_dp_panel *msm_dp_panel,
 int msm_dp_panel_read_sink_caps(struct msm_dp_panel *msm_dp_panel,
 	struct drm_connector *connector)
 {
+	int edid_tries, n;
 	int rc, bw_code;
 	int count;
 	struct msm_dp_panel_private *panel;
@@ -278,20 +279,16 @@ int msm_dp_panel_read_sink_caps(struct msm_dp_panel *msm_dp_panel,
 	drm_edid_free(msm_dp_panel->drm_edid);
 	msm_dp_panel->drm_edid = NULL;
 
-	{
-		int edid_tries;
-
-		for (edid_tries = 0; edid_tries < 15; edid_tries++) {
-			msm_dp_panel->drm_edid =
-				drm_edid_read_ddc(connector, &panel->aux->ddc);
-			if (msm_dp_panel->drm_edid)
-				break;
-			/*
-			 * Some sinks (e.g. the CH7218 DP bridge) are not ready to
-			 * answer DDC right after HPD. Retry with a short delay.
-			 */
-			msleep(50);
-		}
+	for (edid_tries = 0; edid_tries < 15; edid_tries++) {
+		msm_dp_panel->drm_edid =
+			drm_edid_read_ddc(connector, &panel->aux->ddc);
+		if (msm_dp_panel->drm_edid)
+			break;
+		/*
+		 * Some sinks (e.g. the CH7218 DP bridge) are not ready to
+		 * answer DDC right after HPD. Retry with a short delay.
+		 */
+		msleep(50);
 	}
 
 	drm_edid_connector_update(connector, msm_dp_panel->drm_edid);
@@ -303,6 +300,17 @@ int msm_dp_panel_read_sink_caps(struct msm_dp_panel *msm_dp_panel,
 			rc = -ETIMEDOUT;
 			goto end;
 		}
+
+		/*
+		 * The AUX link is still up but the EDID could not be read over
+		 * DDC even after retrying. Fall back to a fixed set of
+		 * non-EDID modes so the connector remains usable and userspace
+		 * can still perform a modeset.
+		 */
+		n = drm_add_modes_noedid(connector, 1920, 1200);
+		drm_set_preferred_mode(connector, 1024, 768);
+		drm_dbg_dp(panel->drm_dev,
+			   "edid missing, added %d noedid modes\n", n);
 	}
 
 end:
@@ -335,6 +343,8 @@ u32 msm_dp_panel_get_mode_bpp(struct msm_dp_panel *msm_dp_panel,
 int msm_dp_panel_get_modes(struct msm_dp_panel *msm_dp_panel,
 	struct drm_connector *connector)
 {
+	int n;
+
 	if (!msm_dp_panel) {
 		DRM_ERROR("invalid input\n");
 		return -EINVAL;
@@ -343,7 +353,14 @@ int msm_dp_panel_get_modes(struct msm_dp_panel *msm_dp_panel,
 	if (msm_dp_panel->drm_edid)
 		return drm_edid_connector_add_modes(connector);
 
-	return 0;
+	/*
+	 * No EDID is available although the sink is connected. Report
+	 * fallback modes so a modeset is still possible.
+	 */
+	n = drm_add_modes_noedid(connector, 1920, 1200);
+	drm_set_preferred_mode(connector, 1024, 768);
+
+	return n;
 }
 
 static u8 msm_dp_panel_get_edid_checksum(const struct edid *edid)
