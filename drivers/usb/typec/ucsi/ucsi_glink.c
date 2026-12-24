@@ -14,6 +14,9 @@
 #include <linux/soc/qcom/pmic_glink.h>
 #include "ucsi.h"
 
+#include <linux/of.h>
+#include <linux/regulator/consumer.h>
+
 #define PMIC_GLINK_MAX_PORTS		3
 
 #define UCSI_BUF_V1_SIZE		(UCSI_MESSAGE_OUT + (UCSI_MESSAGE_OUT - UCSI_MESSAGE_IN))
@@ -64,6 +67,9 @@ struct pmic_glink_ucsi {
 	struct device *dev;
 
 	struct gpio_desc *port_orientation[PMIC_GLINK_MAX_PORTS];
+
+	struct regulator *vbus[PMIC_GLINK_MAX_PORTS];
+	bool vbus_on[PMIC_GLINK_MAX_PORTS];
 
 	struct pmic_glink_client *client;
 
@@ -204,21 +210,56 @@ static void pmic_glink_ucsi_update_connector(struct ucsi_connector *con)
 	con->typec_cap.orientation_aware = true;
 }
 
+static void pmic_glink_ucsi_set_vbus(struct pmic_glink_ucsi *ucsi,
+				     struct ucsi_connector *con, bool on)
+{
+	int port = con->num - 1;
+	struct regulator *reg;
+	int ret;
+
+	if (port < 0 || port >= PMIC_GLINK_MAX_PORTS)
+		return;
+
+	reg = ucsi->vbus[port];
+	if (!reg || ucsi->vbus_on[port] == on)
+		return;
+
+	ret = on ? regulator_enable(reg) : regulator_disable(reg);
+	if (!ret)
+		ucsi->vbus_on[port] = on;
+}
+
 static void pmic_glink_ucsi_connector_status(struct ucsi_connector *con)
 {
 	struct pmic_glink_ucsi *ucsi = ucsi_get_drvdata(con->ucsi);
+	struct gpio_desc *desc;
 	int orientation;
 
 	if (!UCSI_CONSTAT(con, CONNECTED)) {
+		dev_info(ucsi->dev, "con%d: disconnected, orientation none\n",
+			 con->num);
 		typec_set_orientation(con->port, TYPEC_ORIENTATION_NONE);
+		pmic_glink_ucsi_set_vbus(ucsi, con, false);
 		return;
 	}
 
-	if (con->num > PMIC_GLINK_MAX_PORTS ||
-	    !ucsi->port_orientation[con->num - 1])
-		return;
+	pmic_glink_ucsi_set_vbus(ucsi, con, UCSI_CONSTAT(con, PWR_DIR));
 
-	orientation = gpiod_get_value(ucsi->port_orientation[con->num - 1]);
+	if (con->num > PMIC_GLINK_MAX_PORTS ||
+	    !ucsi->port_orientation[con->num - 1]) {
+		dev_info(ucsi->dev, "con%d: connected, no orientation gpio\n",
+			 con->num);
+		return;
+	}
+
+	desc = ucsi->port_orientation[con->num - 1];
+	orientation = gpiod_get_value(desc);
+	dev_info(ucsi->dev, "con%d: orientation gpio=%d (%s)\n", con->num,
+		 orientation,
+		 orientation > 0  ? "reverse" :
+		 orientation == 0 ? "normal" :
+				    "read error");
+
 	if (orientation >= 0) {
 		typec_set_orientation(con->port,
 				      orientation ?
@@ -436,6 +477,23 @@ static int pmic_glink_ucsi_probe(struct auxiliary_device *adev,
 		if (port >= PMIC_GLINK_MAX_PORTS) {
 			dev_warn(dev, "invalid connector number, ignoring\n");
 			continue;
+		}
+
+		{
+			struct device_node *np = to_of_node(fwnode);
+			struct regulator *reg;
+
+			reg = devm_of_regulator_get_optional(&adev->dev, np,
+							     "vbus");
+
+			if (IS_ERR(reg)) {
+				if (PTR_ERR(reg) != -ENODEV)
+					return dev_err_probe(
+						dev, PTR_ERR(reg),
+						"unable to acquire vbus regulator\n");
+			} else {
+				ucsi->vbus[port] = reg;
+			}
 		}
 
 		desc = devm_gpiod_get_index_optional(&adev->dev, "orientation", port, GPIOD_IN);

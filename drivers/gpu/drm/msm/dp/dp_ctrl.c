@@ -2271,6 +2271,7 @@ int msm_dp_ctrl_on_link(struct msm_dp_ctrl *msm_dp_ctrl)
 	struct msm_dp_ctrl_private *ctrl;
 	u32 rate;
 	int link_train_max_retries = 5;
+	int aux_busy_retries = 10;
 	u32 const phy_cts_pixel_clk_khz = 148500;
 	u8 link_status[DP_LINK_STATUS_SIZE];
 	unsigned int training_step;
@@ -2303,6 +2304,8 @@ int msm_dp_ctrl_on_link(struct msm_dp_ctrl *msm_dp_ctrl)
 		ctrl->link->link_params.rate, ctrl->link->link_params.num_lanes,
 		pixel_rate);
 
+	drm_dp_dpcd_set_powered(ctrl->aux, true);
+
 	rc = msm_dp_ctrl_enable_mainlink_clocks(ctrl);
 	if (rc)
 		return rc;
@@ -2313,6 +2316,11 @@ int msm_dp_ctrl_on_link(struct msm_dp_ctrl *msm_dp_ctrl)
 		if (rc == 0) {
 			/* training completed successfully */
 			break;
+		} else if (rc == -EBUSY && aux_busy_retries--) {
+			drm_dp_dpcd_set_powered(ctrl->aux, true);
+			msleep(50);
+			++link_train_max_retries;
+			continue;
 		} else if (training_step == DP_TRAINING_1) {
 			/* link train_1 failed */
 			if (!msm_dp_aux_is_link_connected(ctrl->aux))
