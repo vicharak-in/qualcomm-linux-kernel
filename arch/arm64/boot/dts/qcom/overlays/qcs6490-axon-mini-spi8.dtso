@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/*
+ * Copyright (C) 2026 Vicharak Computers PVT LTD
+ */
+
+/dts-v1/;
+/plugin/;
+
+&{/} {
+	metadata {
+		title = "Enable SPI8 on 40 Pin GPIO Header Axon-mini";
+		compatible = "vicharak,axon-mini", "qcom,qcm6490";
+		category = "misc";
+		exclusive = "spi8", "GPIO_32", "GPIO_33", "GPIO_34", "GPIO_35";
+		description = "Enable SPI8 on GPIO_32 For MISO, GPIO_33 For MOSI, GPIO_34 For SCLK and GPIO_35 For CS0";
+	};
+};
+
+&spi8 {
+	status = "okay";
+};

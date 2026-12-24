@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/*
+ * Copyright (C) 2026 Vicharak Computers PVT LTD
+ */
+
+/dts-v1/;
+/plugin/;
+
+&{/} {
+	metadata {
+		title = "Enable UART8 on 40 Pin GPIO Header Axon-mini";
+		compatible = "vicharak,axon-mini", "qcom,qcm6490";
+		category = "misc";
+		exclusive = "uart8", "GPIO_32", "GPIO_33", "GPIO_34", "GPIO_35";
+		description = "Enable UART8 on GPIO_34 (Pin 21) For Tx and GPIO_35 (Pin 23) For Rx, GPIO_32 (Pin 16) For CTS and GPIO_33 (Pin 18) For RTS";
+	};
+};
+
+&uart8 {
+	status = "okay";
+};
