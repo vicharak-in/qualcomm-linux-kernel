@@ -1,0 +1,56 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/*
+ * Copyright (C) 2026 Vicharak Computers PVT LTD
+ */
+
+/dts-v1/;
+/plugin/;
+
+&{/} {
+	metadata {
+		title = "Enable Waveshare 4inch DSI LCD on MIPI_DSI0 Axon Mini";
+		compatible = "vicharak,axon-mini", "qcom,qcm6490";
+		category = "display";
+		exclusive = "waveshare_panel_2_45", "mdss_dsi", "mdss_dsi0_out";
+		description = "Enables Waveshare 4inch DSI LCD on Vicharak Axon Mini at i2c13 bus address 45 on MIPI_DSI0";
+	};
+};
+
+&mdss_dsi {
+	vdda-supply = <&vreg_l6b_1p2>;
+	status = "okay";
+};
+
+&mdss_dsi_phy {
+	vdds-supply = <&vreg_l10c_0p88>;
+	status = "okay";
+};
+
+&mdss_dsi0_out {
+	data-lanes = <0 1>;
+	remote-endpoint = <&panel_in_dsi>;
+};
+
+&i2c13 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+
+	waveshare_panel_2_45: panel@45 {
+		compatible = "waveshare,4.0inch-panel";
+		reg = <0x45>;
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+
+				panel_in_dsi: endpoint {
+					remote-endpoint = <&mdss_dsi0_out>;
+				};
+			};
+		};
+	};
+};

@@ -1,0 +1,120 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/*
+ * Copyright (C) 2026 Vicharak Computers PVT LTD
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/gpio/gpio.h>
+
+&{/} {
+	metadata {
+		title = "Enable 8.3MP Camera (IMX415) on MIPI_CSI4 Axon Mini";
+		compatible = "vicharak,axon-mini", "qcom,qcm6490";
+		category = "camera";
+		exclusive = "cci1_i2c0";
+		description = "Enables IMX415 based 8.3MP Camera on Vicharak Axon Mini at cci1_i2c0 bus address 37 on csiphy4";
+	};
+
+	cam_3v3: cam-3v3 {
+		compatible = "regulator-fixed";
+		regulator-name = "cam_3v3";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		vin-supply = <&vcc_5v0>;
+		enable-active-high;
+		gpios = <&tlmm 116 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cam_3v3_en>;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	camera_pwdn_gpio_4: camera-pwdn-gpio-4 {
+		compatible = "regulator-fixed";
+		regulator-name = "camera_pwdn_gpio_4";
+		regulator-always-on;
+		enable-active-high;
+		gpios = <&tlmm 77 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cam_pwdn_gpio_4>;
+	};
+
+	ext_cam_clk_imx415: ext-cam-clk-imx415 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <24000000>;
+		clock-output-names = "ext_cam_clk_imx415";
+	};
+};
+
+&{/reserved-memory} {
+	linux,cma {
+		compatible = "shared-dma-pool";
+		size = <0x0 0x8000000>;
+		reusable;
+		linux,cma-default;
+	};
+};
+
+&camss {
+	vdda-phy-supply = <&vreg_l10c_0p88>;
+	vdda-pll-supply = <&vreg_l6b_1p2>;
+	status = "okay";
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@4 {
+			reg = <4>;
+
+			csiphy4_ep: endpoint {
+				clock-lanes = <7>;
+				data-lanes = <0 1 2 3>;
+				remote-endpoint = <&imx415_4_ep>;
+			};
+		};
+	};
+};
+
+&cci1 {
+	status = "okay";
+};
+
+&cci1_i2c0 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+
+	camera@37 {
+		compatible = "sony,imx415";
+		reg = <0x37>;
+		clocks = <&ext_cam_clk_imx415>;
+		clock-names = "ext_cam_clk_imx415";
+		avdd-supply = <&cam_3v3>;
+
+		port {
+			imx415_4_ep: endpoint {
+				link-frequencies = /bits/ 64 <360000000>;
+				data-lanes = <1 2 3 4>;
+				remote-endpoint = <&csiphy4_ep>;
+			};
+		};
+	};
+};
+
+&tlmm {
+	cam_pwdn_gpio_4: cam-pwdn-gpio-4-state {
+		pins = "gpio77";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+
+	cam_3v3_en: cam-3v3-en-state {
+		pins = "gpio116";
+		function = "gpio";
+	};
+};

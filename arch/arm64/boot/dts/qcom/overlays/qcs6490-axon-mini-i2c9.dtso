@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/*
+ * Copyright (C) 2026 Vicharak Computers PVT LTD
+ */
+
+/dts-v1/;
+/plugin/;
+
+&{/} {
+	metadata {
+		title = "Enable I2C9 on 40 Pin GPIO Header Axon-mini";
+		compatible = "vicharak,axon-mini", "qcom,qcm6490";
+		category = "misc";
+		exclusive = "i2c9", "GPIO_36", "GPIO_37";
+		description = "Enable I2C9 on GPIO_36 (Pin 7, SDA) and GPIO_37 (Pin 9, SCL)";
+	};
+};
+
+&i2c9 {
+	status = "okay";
+};

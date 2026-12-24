@@ -1,0 +1,149 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/*
+ * Copyright (C) 2026 Vicharak Computers PVT LTD
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/gpio/gpio.h>
+
+&{/} {
+	metadata {
+		title = "Enable RasPi Camera V1.3 (OV5647) on MIPI_CSI3 Axon Mini";
+		compatible = "vicharak,axon-mini", "qcom,qcm6490";
+		category = "camera";
+		exclusive = "cci1_i2c0";
+		description = "Enables OV5647 based RaspberryPi Camera V1.3 on Vicharak Axon Mini at cci1_i2c0 bus address 36 on csiphy3";
+	};
+
+	cam_3v3: cam-3v3 {
+		compatible = "regulator-fixed";
+		regulator-name = "cam_3v3";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		vin-supply = <&vcc_5v0>;
+		enable-active-high;
+		gpios = <&tlmm 116 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cam_3v3_en>;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	cam_ov5647_avdd: cam-ov5647-avdd {
+		compatible = "regulator-fixed";
+		regulator-name = "cam_ov5647_avdd";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		vin-supply = <&cam_3v3>;
+		regulator-always-on;
+	};
+
+	cam_ov5647_dovdd: cam-ov5647-dovdd {
+		compatible = "regulator-fixed";
+		regulator-name = "cam_ov5647_dovdd";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		vin-supply = <&cam_3v3>;
+		regulator-always-on;
+	};
+
+	cam_ov5647_dvdd: cam-ov5647-dvdd {
+		compatible = "regulator-fixed";
+		regulator-name = "cam_ov5647_dvdd";
+		regulator-min-microvolt = <1500000>;
+		regulator-max-microvolt = <1500000>;
+		vin-supply = <&cam_3v3>;
+		regulator-always-on;
+	};
+
+	/* GPIO78 is the module RESET_N: hold it high, do not use it as pwdn-gpios */
+	camera_pwdn_gpio_3: camera-pwdn-gpio-3 {
+		compatible = "regulator-fixed";
+		regulator-name = "camera_pwdn_gpio_3";
+		regulator-always-on;
+		enable-active-high;
+		gpios = <&tlmm 78 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cam_pwdn_gpio_3>;
+	};
+
+	ext_cam_clk_ov5647: ext-cam-clk-ov5647 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <25000000>;
+		clock-output-names = "ext_cam_clk_ov5647";
+	};
+};
+
+&{/reserved-memory} {
+	linux,cma {
+		compatible = "shared-dma-pool";
+		size = <0x0 0x8000000>;
+		reusable;
+		linux,cma-default;
+	};
+};
+
+&camss {
+	vdda-phy-supply = <&vreg_l10c_0p88>;
+	vdda-pll-supply = <&vreg_l6b_1p2>;
+	status = "okay";
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@3 {
+			reg = <3>;
+
+			csiphy3_ep: endpoint {
+				clock-lanes = <7>;
+				data-lanes = <0 1>;
+				remote-endpoint = <&ov5647_3_ep>;
+			};
+		};
+	};
+};
+
+&cci1 {
+	status = "okay";
+};
+
+&cci1_i2c0 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+
+	camera@36 {
+		compatible = "ovti,ov5647";
+		reg = <0x36>;
+		clocks = <&ext_cam_clk_ov5647>;
+		avdd-supply = <&cam_ov5647_avdd>;
+		dovdd-supply = <&cam_ov5647_dovdd>;
+		dvdd-supply = <&cam_ov5647_dvdd>;
+
+		port {
+			ov5647_3_ep: endpoint {
+				clock-noncontinuous;
+				data-lanes = <1 2>;
+				remote-endpoint = <&csiphy3_ep>;
+			};
+		};
+	};
+};
+
+&tlmm {
+	cam_pwdn_gpio_3: cam-pwdn-gpio-3-state {
+		pins = "gpio78";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+
+	cam_3v3_en: cam-3v3-en-state {
+		pins = "gpio116";
+		function = "gpio";
+	};
+};

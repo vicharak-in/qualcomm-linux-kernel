@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/*
+ * Copyright (C) 2026 Vicharak Computers PVT LTD
+ */
+
+/dts-v1/;
+/plugin/;
+
+&{/} {
+	metadata {
+		title = "Enable UART14 on 40 Pin GPIO Header Axon-mini";
+		compatible = "vicharak,axon-mini", "qcom,qcm6490";
+		category = "misc";
+		exclusive = "uart14", "GPIO_58", "GPIO_59", "GPIO_56", "GPIO_57";
+		description = "Enable UART14 on GPIO_58 (Pin 23) For Tx and GPIO_59 (Pin 24) For Rx, GPIO_56 (Pin 21) For CTS and GPIO_57 (Pin 19) For RTS";
+	};
+};
+
+&uart14 {
+	status = "okay";
+};
